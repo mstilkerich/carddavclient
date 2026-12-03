@@ -74,6 +74,29 @@ require 'vendor/autoload.php';
 ```
 The autoloader will take care of loading this and other PSR-0/PSR-4 autoloader-compliant libraries.
 
+## Using your own HTTP client
+
+By default the library talks to the server through its own Guzzle instance. Applications that already own an HTTP stack
+(retries, proxy, observability, a shared connection pool) can hand it over instead:
+
+```php
+$account = $account->withHttpClient($psr18Client, $requestFactory, $streamFactory);
+```
+
+The supplied client performs the requests, but the library keeps deciding everything that matters for compatibility and
+security: the request it builds, the redirect limit, the credential policy of the account (credentials are only sent to
+the account's own origin, or to another origin if `auth_origin_callback` allows it), and the `allow_host_callback` host
+policy.
+
+Two requirements for the supplied client:
+
+- **Do not follow redirects automatically.** The library validates every hop; a client that follows them silently would
+  bypass both the redirect limit and the credential policy.
+- **Implement Digest and NTLM authentication yourself** if your server requires them. The default transport handles those
+  through Guzzle's cURL handler; this transport leaves them to the client you supply.
+
+The client is not part of the serialized account. Reattach it after `Account::constructFromArray()`.
+
 ## Documentation
 
 ### Quickstart

@@ -53,10 +53,10 @@ class CardDavClient
     /**
      * @psalm-param HttpOptions $httpOptions
      */
-    public function __construct(string $base_uri, array $httpOptions)
+    public function __construct(string $base_uri, array $httpOptions, ?HttpClientAdapter $httpClient = null)
     {
         $this->base_uri = rtrim($base_uri, '/') . '/';
-        $this->httpClient = new HttpClientAdapterGuzzle($base_uri, $httpOptions);
+        $this->httpClient = $httpClient ?? new HttpClientAdapterGuzzle($base_uri, $httpOptions);
     }
 
     /**

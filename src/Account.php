@@ -12,6 +12,9 @@ declare(strict_types=1);
 namespace MStilkerich\CardDavClient;
 
 use MStilkerich\CardDavClient\XmlElements\ElementNames as XmlEN;
+use Psr\Http\Client\ClientInterface;
+use Psr\Http\Message\RequestFactoryInterface;
+use Psr\Http\Message\StreamFactoryInterface;
 
 /**
  * Represents an account on a CardDAV Server.
@@ -41,6 +44,18 @@ class Account implements \JsonSerializable
      * @var HttpOptions
      */
     private $httpOptions;
+
+    /**
+     * Client supplied by the application to send all requests of this account, if any.
+     * @var ?ClientInterface
+     */
+    private $psr18Client;
+
+    /** @var ?RequestFactoryInterface */
+    private $psr18RequestFactory;
+
+    /** @var ?StreamFactoryInterface */
+    private $psr18StreamFactory;
 
     /**
      * URI originally used to discover the account.
@@ -219,7 +234,80 @@ class Account implements \JsonSerializable
             return isset($callback) && $callback($targetUri, $baseUri);
         };
 
+        if (isset($this->psr18Client, $this->psr18RequestFactory, $this->psr18StreamFactory)) {
+            return new CardDavClient(
+                $clientUri,
+                $httpOptions,
+                new HttpClientAdapterPsr18(
+                    $clientUri,
+                    $httpOptions,
+                    $this->psr18Client,
+                    $this->psr18RequestFactory,
+                    $this->psr18StreamFactory
+                )
+            );
+        }
+
         return new CardDavClient($clientUri, $httpOptions);
+    }
+
+    /**
+     * Returns an account that sends all HTTP requests through the supplied PSR-18 client.
+     *
+     * This is for applications that already own an HTTP stack (retries, proxy,
+     * observability, a shared connection pool) and do not want a second Guzzle
+     * instance underneath. Credentials, redirect handling and the account's
+     * origin policy stay under the library's control, exactly as with the
+     * default transport.
+     *
+     * Configure the supplied client to not follow redirects: the library
+     * validates every hop, and a client that follows them silently would bypass
+     * both the redirect limit and the credential policy.
+     *
+     * Digest and NTLM authentication are not provided by this transport; the
+     * supplied client must implement them if the server requires it.
+     *
+     * The client is not part of the serialized form of the account; reattach it
+     * after {@see Account::constructFromArray()}.
+     *
+     * ## Host policy
+     *
+     * `allow_host_callback` protects against server-side request forgery, and part
+     * of its contract is that the HTTP client is *bound* to the addresses that
+     * were checked, so a second DNS lookup cannot return something else (DNS
+     * rebinding). The library can do that with cURL (`CURLOPT_RESOLVE`), but it
+     * cannot do it through an arbitrary PSR-18 client, which resolves the host
+     * itself.
+     *
+     * Therefore this method refuses to attach a client to an account that has an
+     * `allow_host_callback`, because it would silently weaken an SSRF guard. If
+     * the supplied client — or the proxy it uses — enforces the same restriction
+     * on its own, pass `$clientEnforcesHostPolicy` to acknowledge that, and the
+     * library still calls the callback for every hop.
+     *
+     * @api
+     */
+    public function withHttpClient(
+        ClientInterface $client,
+        RequestFactoryInterface $requests,
+        StreamFactoryInterface $streams,
+        bool $clientEnforcesHostPolicy = false
+    ): Account {
+        if (isset($this->httpOptions['allow_host_callback']) && !$clientEnforcesHostPolicy) {
+            throw new \InvalidArgumentException(
+                'This account has an allow_host_callback, which requires binding the connection to the checked '
+                . 'addresses to prevent DNS rebinding. A PSR-18 client resolves hosts by itself, so the library '
+                . 'cannot enforce that binding here. Use the default transport, or pass true for '
+                . '$clientEnforcesHostPolicy if the supplied client (or the proxy it uses) enforces the restriction.'
+            );
+        }
+
+        $account = clone $this;
+        $account->psr18Client = $client;
+        $account->psr18RequestFactory = $requests;
+        $account->psr18StreamFactory = $streams;
+
+        return $account;
     }
 
     /**

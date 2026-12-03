@@ -2,7 +2,13 @@
     "name": "mstilkerich/carddavclient",
     "description": "CardDAV client library to discover and synchronize with CardDAV servers",
     "type": "library",
-    "keywords": ["addressbook","carddav","contacts","owncloud","nextcloud"],
+    "keywords": [
+        "addressbook",
+        "carddav",
+        "contacts",
+        "owncloud",
+        "nextcloud"
+    ],
     "homepage": "https://github.com/mstilkerich/carddavclient",
     "license": "MIT",
     "authors": [
@@ -20,14 +26,15 @@
         "docs": "https://github.com/mstilkerich/carddavclient"
     },
     "require": {
-        "php": "^8.2",
         "guzzlehttp/guzzle": "^7.9 || ^8.0",
+        "php": "^8.2",
         "psr/http-client": "^1.0",
+        "psr/http-factory": "^1.0",
         "psr/http-message": "^2.0",
         "psr/log": "^2.0 || ^3.0",
+        "sabre/uri": "^2.3 || ^3.0",
         "sabre/vobject": "^4.5 || ^5.0",
-        "sabre/xml": "^3.0 || ^4.0",
-        "sabre/uri": "^2.3 || ^3.0"
+        "sabre/xml": "^3.0 || ^4.0"
     },
     "autoload": {
         "psr-4": {
@@ -57,7 +64,7 @@
             "forward-command": false
         }
     },
-    "prefer-stable" : true,
+    "prefer-stable": true,
     "config": {
         "allow-plugins": {
             "dealerdirect/phpcodesniffer-composer-installer": true,

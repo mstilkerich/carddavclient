@@ -95,6 +95,23 @@ Two requirements for the supplied client:
 - **Implement Digest and NTLM authentication yourself** if your server requires them. The default transport handles those
   through Guzzle's cURL handler; this transport leaves them to the client you supply.
 
+### Host policy and address binding
+
+`allow_host_callback` protects against server-side request forgery, and part of its contract is that the HTTP client is
+bound to the addresses that were checked, so a second DNS lookup cannot return something else (DNS rebinding). With
+cURL the library does that itself (`CURLOPT_RESOLVE`); through a PSR-18 client it cannot, because the client resolves
+the host.
+
+`withHttpClient()` therefore refuses to attach a client to an account that has an `allow_host_callback`, rather than
+silently weakening an SSRF guard. If your client — or the proxy it uses — enforces the same restriction, say so
+explicitly:
+
+```php
+$account = $account->withHttpClient($client, $requestFactory, $streamFactory, clientEnforcesHostPolicy: true);
+```
+
+The library still calls the callback for every hop in that case; what it cannot do is bind the connection.
+
 The client is not part of the serialized account. Reattach it after `Account::constructFromArray()`.
 
 ## Documentation

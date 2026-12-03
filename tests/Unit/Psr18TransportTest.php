@@ -113,4 +113,44 @@ XML;
         $this->expectException(\Exception::class);
         $account->getClient()->getResource('/missing.vcf');
     }
+
+    public function testHostPolicyIsRefusedRatherThanWeakened(): void
+    {
+        $account = new Account(
+            'example.com',
+            [
+                'username' => 'user',
+                'password' => 'secret',
+                'allow_host_callback' => static fn (string $host, int $port, array $addresses): bool => true,
+            ]
+        );
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('allow_host_callback');
+
+        $account->withHttpClient(
+            new RecordingHttpClient([new Response(200)]),
+            new TestMessageFactory(),
+            new TestMessageFactory()
+        );
+    }
+
+    public function testHostPolicyCanBeAcknowledgedWhenTheClientEnforcesIt(): void
+    {
+        $account = new Account(
+            'example.com',
+            [
+                'allow_host_callback' => static fn (string $host, int $port, array $addresses): bool => true,
+            ]
+        );
+
+        $withClient = $account->withHttpClient(
+            new RecordingHttpClient([new Response(200)]),
+            new TestMessageFactory(),
+            new TestMessageFactory(),
+            true
+        );
+
+        $this->assertInstanceOf(Account::class, $withClient);
+    }
 }

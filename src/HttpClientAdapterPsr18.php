@@ -140,8 +140,14 @@ class HttpClientAdapterPsr18 extends HttpClientAdapter
 
     /**
      * Applies the application's host policy to every hop, like the Guzzle
-     * adapter does with its middleware: a supplied client that follows its own
-     * connections must not be able to reach a host this account refuses.
+     * adapter does with its middleware.
+     *
+     * Note what this does *not* do: the Guzzle middleware also binds cURL to the
+     * addresses the callback was given (`CURLOPT_RESOLVE`) so a second lookup
+     * cannot return another address. A PSR-18 client resolves the host itself,
+     * so that binding is the client's responsibility — `Account::withHttpClient()`
+     * refuses to attach a client to an account with a host policy unless the
+     * caller confirms the client enforces it.
      */
     private function assertHostAllowed(string $uri): void
     {

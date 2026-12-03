@@ -270,13 +270,38 @@ class Account implements \JsonSerializable
      * The client is not part of the serialized form of the account; reattach it
      * after {@see Account::constructFromArray()}.
      *
+     * ## Host policy
+     *
+     * `allow_host_callback` protects against server-side request forgery, and part
+     * of its contract is that the HTTP client is *bound* to the addresses that
+     * were checked, so a second DNS lookup cannot return something else (DNS
+     * rebinding). The library can do that with cURL (`CURLOPT_RESOLVE`), but it
+     * cannot do it through an arbitrary PSR-18 client, which resolves the host
+     * itself.
+     *
+     * Therefore this method refuses to attach a client to an account that has an
+     * `allow_host_callback`, because it would silently weaken an SSRF guard. If
+     * the supplied client — or the proxy it uses — enforces the same restriction
+     * on its own, pass `$clientEnforcesHostPolicy` to acknowledge that, and the
+     * library still calls the callback for every hop.
+     *
      * @api
      */
     public function withHttpClient(
         ClientInterface $client,
         RequestFactoryInterface $requests,
-        StreamFactoryInterface $streams
+        StreamFactoryInterface $streams,
+        bool $clientEnforcesHostPolicy = false
     ): Account {
+        if (isset($this->httpOptions['allow_host_callback']) && !$clientEnforcesHostPolicy) {
+            throw new \InvalidArgumentException(
+                'This account has an allow_host_callback, which requires binding the connection to the checked '
+                . 'addresses to prevent DNS rebinding. A PSR-18 client resolves hosts by itself, so the library '
+                . 'cannot enforce that binding here. Use the default transport, or pass true for '
+                . '$clientEnforcesHostPolicy if the supplied client (or the proxy it uses) enforces the restriction.'
+            );
+        }
+
         $account = clone $this;
         $account->psr18Client = $client;
         $account->psr18RequestFactory = $requests;

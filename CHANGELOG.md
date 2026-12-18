@@ -2,6 +2,7 @@
 
 ## Version 1.6.1 (to 1.6.0)
 
+- Allow guzzle 8 (`guzzlehttp/guzzle ^8.0`), as master already does for 2.0. No code changes were needed.
 - Fix: Normalize URI path before comparing. Otherwise the library may mistake the same paths for different paths e.g.
   when raw vs. URL-encoded paths are used (e.g. one supplied as user input, one returned by server), or different
   spellings in the URL-encoding (lower vs. uppercase) are used. Encountered when adding Stalwart to interop tests.
